@@ -1,0 +1,6 @@
+{
+  "files.associations": {
+    "*.yul": "solidity",
+    "*.huff": "solidity"
+  }
+}

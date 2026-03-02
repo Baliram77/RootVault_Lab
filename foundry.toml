@@ -1,0 +1,13 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc = "0.8.19"
+# Allow tests and deploy scripts to read bytecode from out/
+fs_permissions = [{ access = "read", path = "out" }]
+
+# Rootstock Testnet — Chain ID 31. Set ROOTSTOCK_RPC_URL in .env
+[rpc_endpoints]
+rootstock_testnet = "${ROOTSTOCK_RPC_URL}"
+
+# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options

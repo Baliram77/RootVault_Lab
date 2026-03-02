@@ -1,0 +1,79 @@
+// Native RBTC Vault — Huff implementation for Rootstock
+// Storage: balances mapping at slot 0, key = keccak256(address, 0)
+// Checks-effects-interactions; revert on zero deposit, insufficient balance, failed transfer
+
+#define function deposit() payable returns ()
+#define function withdraw(uint256) nonpayable returns ()
+#define function balanceOf(address) view returns (uint256)
+
+#define constant BALANCES_SLOT = 0x00
+#define constant MEM_SIZE_64 = 0x40
+
+// Push 0 without using 0x00 (which Huff may treat as jump label). 0x01 0x01 sub = 0
+#define macro PUSH0() = takes(0) returns(1) {
+    0x01 0x01 sub
+}
+
+// Compute storage slot for mapping(address => uint256): keccak256(abi.encode(key, 0))
+// Avoid [BALANCES_SLOT] (0x00) — in some huffc it compiles to wrong opcode; use PUSH0() for 0
+#define macro BALANCE_SLOT_FOR() = takes(1) returns(1) {
+    PUSH0() mstore
+    PUSH0() 0x20 mstore
+    [MEM_SIZE_64] PUSH0() sha3
+}
+
+#define macro DEPOSIT() = takes(0) returns(0) {
+    callvalue iszero d_zero jumpi
+    caller BALANCE_SLOT_FOR()
+    dup1 sload
+    callvalue add
+    swap1 sstore
+    stop
+    d_zero:
+    PUSH0() PUSH0() revert
+}
+
+#define macro WITHDRAW() = takes(0) returns(0) {
+    0x04 calldataload
+    caller BALANCE_SLOT_FOR()
+    dup2 dup2 sload
+    dup1 dup3 lt w_insufficient jumpi
+    swap1 sub
+    swap2 swap1 swap2 swap1 sstore
+    gas caller PUSH0() PUSH0() PUSH0() PUSH0() swap1 swap4 swap5 swap6 call
+    iszero w_failed jumpi
+    stop
+    w_insufficient:
+    PUSH0() PUSH0() revert
+    w_failed:
+    PUSH0() PUSH0() revert
+}
+
+// Inline slot computation; use 0x01 0x01 sub for 0 (avoid PUSH0 macro so no 0x33 is emitted)
+#define macro BALANCE_OF() = takes(0) returns(0) {
+    0x04 calldataload
+    0x01 0x01 sub mstore
+    0x01 0x01 sub 0x20 mstore
+    [MEM_SIZE_64] 0x01 0x01 sub sha3
+    sload
+    0x01 0x01 sub mstore
+    0x01 0x01 sub 0x20 return
+}
+
+#define macro MAIN() = takes(0) returns(0) {
+    dispatcher jump
+
+    depositJump:
+        DEPOSIT()
+    withdrawJump:
+        WITHDRAW()
+    balanceOfJump:
+        BALANCE_OF()
+
+    dispatcher:
+        PUSH0() calldataload 0xE0 shr
+        dup1 __FUNC_SIG(deposit) eq depositJump jumpi
+        dup1 __FUNC_SIG(withdraw) eq withdrawJump jumpi
+        dup1 __FUNC_SIG(balanceOf) eq balanceOfJump jumpi
+        PUSH0() PUSH0() revert
+}

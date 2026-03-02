@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FOUNDRY_PROFILE: ci
+
+jobs:
+  check:
+    name: Foundry project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Show Forge version
+        run: |
+          forge --version
+
+      - name: Run Forge fmt
+        run: |
+          forge fmt --check
+        id: fmt
+
+      - name: Run Forge build
+        run: |
+          forge build --sizes
+        id: build
+
+      - name: Install solc (Yul)
+        run: |
+          sudo add-apt-repository -y ppa:ethereum/ethereum || true
+          sudo apt-get update -qq && sudo apt-get install -y solc || true
+          solc --version || (wget -q https://github.com/ethereum/solidity/releases/download/v0.8.19/solc-static-linux -O /tmp/solc && chmod +x /tmp/solc && sudo mv /tmp/solc /usr/local/bin/solc)
+
+      - name: Install Huff compiler
+        run: |
+          curl -L https://get.huff.sh | bash
+          huffup
+
+      - name: Compile Yul and Huff bytecode
+        run: |
+          chmod +x script/compile.sh && ./script/compile.sh
+
+      - name: Run Forge tests
+        run: |
+          forge test -vvv
+        id: test
